@@ -14,7 +14,7 @@ let productos = JSON.parse(localStorage.getItem("superRataProdsFinal")) || produ
 let ventas = JSON.parse(localStorage.getItem("superRataVentas")) || [];
 let reservas = JSON.parse(localStorage.getItem("superRataReservas")) || [];
 let bannerGuardado = localStorage.getItem("superRataBanner") || "";
-let firebaseUrl = localStorage.getItem("superRataFirebase") || ("https://" + "super-rata-tienda-default-rtdb" + ".firebaseio.com");
+let firebaseUrl = localStorage.getItem("superRataFirebase") || "https://firebaseio.com";
 let mpUrl = localStorage.getItem("superRataMP") || "";
 let catActual = "todos", carrito = [], varianteSeleccionada = null, prodEditandoOpId = null, ultimoUrlWsp = "";
 
@@ -23,15 +23,26 @@ function verificarHorario() {
   if (h >= 22 || h < 10) { b.innerText = "🟢 Abierto ahora (hasta las 10am)"; b.className = "estado-badge abierto"; }
   else { b.innerText = "🔴 Cerrado (abrimos a las 10pm)"; b.className = "estado-badge cerrado"; }
 }
-function guardarProds() { localStorage.setItem("superRataProdsFinal", JSON.stringify(productos)); if (firebaseUrl) { fetch(firebaseUrl + "/productos.json", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(productos) }).then(function(r) { if (!r.ok) alert("⚠️ Firebase bloqueó el guardado. Ve a Firebase -> Realtime Database -> Reglas y pon .read: true y .write: true"); }); } renderizarTodo(); });
+function guardarProds() {
+  localStorage.setItem("superRataProdsFinal", JSON.stringify(productos));
+  if (firebaseUrl) {
+    fetch(firebaseUrl + "/productos.json", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(productos)
+    }).then(function(r) {
+      if (!r.ok) alert("⚠️ Firebase bloqueó el guardado. Ve a Firebase -> Realtime Database -> Reglas y pon .read: true y .write: true");
+    });
+  }
   renderizarTodo();
 }
 function guardarMP() { mpUrl = document.getElementById("in-mp-url").value.trim(); localStorage.setItem("superRataMP", mpUrl); alert("Link de pago guardado"); }
-function guardarFirebase() { const u = document.getElementById("in-firebase-url").value.trim().replace(/\/$/, ""); firebaseUrl = u; localStorage.setItem("superRataFirebase", u); if (u) { fetch(u + "/productos.json", { method: "PUT", body: JSON.stringify(productos) }); alert("Nube conectada"); } else alert("Nube desconectada"); }
-function cargarDesdeNube() { if (mpUrl && document.getElementById("in-mp-url")) document.getElementById("in-mp-url").value = mpUrl; if (!firebaseUrl) return; document.getElementById("in-firebase-url").value = firebaseUrl; fetch(firebaseUrl + "/productos.json").then(function(r){ return r.json(); }).then(function(d){ if (d && Array.isArray(d)) { productos = d; localStorage.setItem("superRataProdsFinal", JSON.stringify(productos)); renderizarTodo(); } }); }
+function guardarFirebase() { const u = document.getElementById("in-firebase-url").value.trim().replace(/\/$/, ""); firebaseUrl = u; localStorage.setItem("superRataFirebase", u); if (u) { guardarProds(); alert("Nube conectada"); } else alert("Nube desconectada"); }
+function cargarDesdeNube() { if (mpUrl && document.getElementById("in-mp-url")) document.getElementById("in-mp-url").value = mpUrl; if (!firebaseUrl) return; if (document.getElementById("in-firebase-url")) document.getElementById("in-firebase-url").value = firebaseUrl; fetch(firebaseUrl + "/productos.json").then(function(r){ return r.json(); }).then(function(d){ if (d && Array.isArray(d)) { productos = d; localStorage.setItem("superRataProdsFinal", JSON.stringify(productos)); renderizarTodo(); } }); }
 function aplicarBanner() { const h = document.getElementById("hero-banner"), p = document.getElementById("hero-personaje-default"); if (bannerGuardado) { h.style.backgroundImage = "url('" + bannerGuardado + "')"; p.style.display = "none"; } else { h.style.backgroundImage = "linear-gradient(135deg, #2b2d42 0%, #8d0801 60%, #bf0603 100%)"; p.style.display = "block"; } }
 function guardarBannerUrl() { const u = document.getElementById("in-banner-url").value.trim(); if (u) { bannerGuardado = u; localStorage.setItem("superRataBanner", u); aplicarBanner(); alert("Banner actualizado"); } }
-function subirBannerLocal(input) { if (input.files && input.files[0]) { const r = new FileReader(); r.onload = function(e) { bannerGuardado = e.target.result; localStorage.setItem("superRataBanner", bannerGuardado); aplicarBanner(); alert("Banner subido"); }; r.readAsDataURL(input.files[0]); } }
+function comprimirImagen(file, cb) { const r = new FileReader(); r.onload = function(e) { const img = new Image(); img.onload = function() { const c = document.createElement("canvas"); const max = 450; let w = img.width, h = img.height; if (w > max) { h = Math.round(h * max / w); w = max; } c.width = w; c.height = h; c.getContext("2d").drawImage(img, 0, 0, w, h); cb(c.toDataURL("image/jpeg", 0.75)); }; img.src = e.target.result; }; r.readAsDataURL(file); }
+function subirBannerLocal(input) { if (input.files && input.files[0]) { comprimirImagen(input.files[0], function(dataUrl) { bannerGuardado = dataUrl; localStorage.setItem("superRataBanner", bannerGuardado); aplicarBanner(); alert("Banner subido"); }); } }
 function restaurarBanner() { bannerGuardado = ""; localStorage.removeItem("superRataBanner"); aplicarBanner(); }
 function cargarDatosCliente() { const d = JSON.parse(localStorage.getItem("superRataCliente")); if (d) { document.getElementById("in-nombre").value = d.nombre || ""; document.getElementById("in-direccion").value = d.direccion || ""; document.getElementById("in-ciudad").value = d.ciudad || "Villarrica"; document.getElementById("in-email").value = d.email || ""; document.getElementById("in-telefono").value = d.telefono || ""; } }
 function filtrarCat(c, btn) { catActual = c; document.querySelectorAll(".btn-cat").forEach(function(b) { b.classList.remove("activo"); }); btn.classList.add("activo"); renderizarCatalogo(); }
@@ -138,18 +149,17 @@ function renderizarListaOpciones() {
   });
 }
 function editarStockOpcion(idx) { const op = productos.find(function(x) { return x.id === prodEditandoOpId; }).variantes[idx], s = prompt('Stock disponible para "' + op.nombre + '":', op.stock !== undefined ? op.stock : 10); if (s !== null && !isNaN(parseInt(s))) { op.stock = Math.max(0, parseInt(s)); guardarProds(); renderizarListaOpciones(); } }
-function subirFotoOpcion(idx, input) { if (input.files && input.files[0]) { const r = new FileReader(); r.onload = function(e) { productos.find(function(x) { return x.id === prodEditandoOpId; }).variantes[idx].img = e.target.result; guardarProds(); renderizarListaOpciones(); }; r.readAsDataURL(input.files[0]); } }
+function subirFotoOpcion(idx, input) { if (input.files && input.files[0]) { comprimirImagen(input.files[0], function(dataUrl) { productos.find(function(x) { return x.id === prodEditandoOpId; }).variantes[idx].img = dataUrl; guardarProds(); renderizarListaOpciones(); }); } }
 function quitarOpcion(idx) { productos.find(function(x) { return x.id === prodEditandoOpId; }).variantes.splice(idx, 1); guardarProds(); renderizarListaOpciones(); }
 function agregarOpcionProd() {
   const nom = document.getElementById("nueva-op-nombre").value.trim(), stIn = parseInt(document.getElementById("nueva-op-stock").value), fileIn = document.getElementById("nueva-op-file"), p = productos.find(function(x) { return x.id === prodEditandoOpId; });
   if (!nom) return alert("Escribe el nombre de la opción");
   const stVal = isNaN(stIn) ? 10 : Math.max(0, stIn);
-  if (fileIn.files && fileIn.files[0]) { const r = new FileReader(); r.onload = function(e) { p.variantes.push({ nombre: nom, img: e.target.result, stock: stVal }); document.getElementById("nueva-op-nombre").value = ""; document.getElementById("nueva-op-stock").value = ""; fileIn.value = ""; guardarProds(); renderizarListaOpciones(); }; r.readAsDataURL(fileIn.files[0]); }
+  if (fileIn.files && fileIn.files[0]) { comprimirImagen(fileIn.files[0], function(dataUrl) { p.variantes.push({ nombre: nom, img: dataUrl, stock: stVal }); document.getElementById("nueva-op-nombre").value = ""; document.getElementById("nueva-op-stock").value = ""; fileIn.value = ""; guardarProds(); renderizarListaOpciones(); }); }
   else { p.variantes.push({ nombre: nom, img: p.img, stock: stVal }); document.getElementById("nueva-op-nombre").value = ""; document.getElementById("nueva-op-stock").value = ""; guardarProds(); renderizarListaOpciones(); }
 }
 function reiniciarCaja() { if (confirm("¿Cerrar turno y poner la caja en $0?")) { ventas = []; localStorage.setItem("superRataVentas", "[]"); renderizarTodo(); } }
-function comprimirImagen(file, cb) { const r = new FileReader(); r.onload = function(e) { const img = new Image(); img.onload = function() { const c = document.createElement("canvas"); const max = 450; let w = img.width, h = img.height; if (w > max) { h = Math.round(h * max / w); w = max; } c.width = w; c.height = h; c.getContext("2d").drawImage(img, 0, 0, w, h); cb(c.toDataURL("image/jpeg", 0.75)); }; img.src = e.target.result; }; r.readAsDataURL(file); }
-function subirFotoProducto(id, input) { if (input.files && input.files[0]) { comprimirImagen(input.files[0], function(dataUrl) { productos.find(function(x) { return x.id === id; }).img = dataUrl; guardarProds(); alert("✅ Foto comprimida y guardada en la nube"); }); } }).img = e.target.result; guardarProds(); alert("Foto actualizada"); }; r.readAsDataURL(input.files[0]); } }
+function subirFotoProducto(id, input) { if (input.files && input.files[0]) { comprimirImagen(input.files[0], function(dataUrl) { productos.find(function(x) { return x.id === id; }).img = dataUrl; guardarProds(); alert("✅ Foto comprimida y guardada en la nube"); }); } }
 function renderizarCesta() {
   const tbody = document.getElementById("cuerpo-cesta"); tbody.innerHTML = ""; let totalGeneral = 0;
   if (carrito.length === 0) { tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:2rem;">Tu cesta está vacía.</td></tr>'; document.getElementById("cesta-total-general").innerText = "0 CLP"; return; }
