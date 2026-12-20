@@ -38,7 +38,21 @@ function guardarProds() {
 }
 function guardarMP() { mpUrl = document.getElementById("in-mp-url").value.trim(); localStorage.setItem("superRataMP", mpUrl); alert("Link de pago guardado"); }
 function guardarFirebase() { const u = document.getElementById("in-firebase-url").value.trim().replace(/\/$/, ""); firebaseUrl = u; localStorage.setItem("superRataFirebase", u); if (u) { guardarProds(); alert("Nube conectada"); } else alert("Nube desconectada"); }
-function cargarDesdeNube() { if (mpUrl && document.getElementById("in-mp-url")) document.getElementById("in-mp-url").value = mpUrl; if (!firebaseUrl) return; if (document.getElementById("in-firebase-url")) document.getElementById("in-firebase-url").value = firebaseUrl; fetch(firebaseUrl + "/productos.json").then(function(r){ return r.json(); }).then(function(d){ if (d && Array.isArray(d)) { productos = d; localStorage.setItem("superRataProdsFinal", JSON.stringify(productos)); renderizarTodo(); } }); }
+function cargarDesdeNube() {
+  if (mpUrl && document.getElementById("in-mp-url")) document.getElementById("in-mp-url").value = mpUrl;
+  if (!firebaseUrl) return;
+  if (document.getElementById("in-firebase-url")) document.getElementById("in-firebase-url").value = firebaseUrl;
+  fetch(firebaseUrl + "/productos.json?t=" + Date.now())
+    .then(function(r) { return r.json(); })
+    .then(function(d) {
+      if (d && Array.isArray(d)) {
+        productos = d;
+        localStorage.setItem("superRataProdsFinal", JSON.stringify(productos));
+        renderizarTodo();
+      }
+    });
+}
+ {   if (mpUrl && document.getElementById("in-mp-url")) document.getElementById("in-mp-url").value = mpUrl;   if (!firebaseUrl) return;   if (document.getElementById("in-firebase-url")) document.getElementById("in-firebase-url").value = firebaseUrl;   fetch(firebaseUrl + "/productos.json?t=" + Date.now())     .then(function(r) { return r.json(); })     .then(function(d) {       if (d && Array.isArray(d)) {         productos = d;         localStorage.setItem("superRataProdsFinal", JSON.stringify(productos));         renderizarTodo();       }     }); } {   if (mpUrl && document.getElementById("in-mp-url")) document.getElementById("in-mp-url").value = mpUrl;   if (!firebaseUrl) return;   if (document.getElementById("in-firebase-url")) document.getElementById("in-firebase-url").value = firebaseUrl;   fetch(firebaseUrl + "/productos.json?t=" + Date.now())     .then(function(r) { return r.json(); })     .then(function(d) {       if (d && Array.isArray(d)) {         productos = d;         localStorage.setItem("superRataProdsFinal", JSON.stringify(productos));         renderizarTodo();       }     }); } { if (mpUrl && document.getElementById("in-mp-url")) document.getElementById("in-mp-url").value = mpUrl; if (!firebaseUrl) return; if (document.getElementById("in-firebase-url")) document.getElementById("in-firebase-url").value = firebaseUrl; fetch(firebaseUrl + "/productos.json").then(function(r){ return r.json(); }).then(function(d){ if (d && Array.isArray(d)) { productos = d; localStorage.setItem("superRataProdsFinal", JSON.stringify(productos)); renderizarTodo(); } }); }
 function aplicarBanner() { const h = document.getElementById("hero-banner"), p = document.getElementById("hero-personaje-default"); if (bannerGuardado) { h.style.backgroundImage = "url('" + bannerGuardado + "')"; p.style.display = "none"; } else { h.style.backgroundImage = "linear-gradient(135deg, #2b2d42 0%, #8d0801 60%, #bf0603 100%)"; p.style.display = "block"; } }
 function guardarBannerUrl() { const u = document.getElementById("in-banner-url").value.trim(); if (u) { bannerGuardado = u; localStorage.setItem("superRataBanner", u); aplicarBanner(); alert("Banner actualizado"); } }
 function comprimirImagen(file, cb) { const r = new FileReader(); r.onload = function(e) { const img = new Image(); img.onload = function() { const c = document.createElement("canvas"); const max = 450; let w = img.width, h = img.height; if (w > max) { h = Math.round(h * max / w); w = max; } c.width = w; c.height = h; c.getContext("2d").drawImage(img, 0, 0, w, h); cb(c.toDataURL("image/jpeg", 0.75)); }; img.src = e.target.result; }; r.readAsDataURL(file); }
